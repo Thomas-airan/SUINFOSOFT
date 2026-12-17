@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerenciador de Impressoras (Local)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+      --online-bg: #dcfce7;
+      --online-fg: #166534;
+      --offline-bg: #fee2e2;
+      --offline-fg: #991b1b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .sync-bar { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .form-bar {
+      display: grid;
+      grid-template-columns: 2fr 1.5fr 1.5fr auto;
+      gap: 10px;
+    }
+    input, button {
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+    }
+    button.edit {
+      background: #f8fafc;
+      color: var(--text);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      margin-right: 6px;
+    }
+    button.edit:hover { background: #e2e8f0; }
+    button.danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+      cursor: pointer;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; }
+    .sort-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: transparent;
+      border: none;
+      padding: 2px 6px;
+      margin-left: -6px;
+      color: inherit;
+      font-size: inherit;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    .sort-btn:hover { background: #f1f5f9; color: var(--text); }
+    .sort-btn.active { color: var(--primary); }
+    .sort-hint {
+      font-size: 0.72rem;
+      text-transform: none;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    a.ip-link { color: var(--primary); text-decoration: none; font-weight: 500; }
+    a.ip-link:hover { text-decoration: underline; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .badge.Online { background: var(--online-bg); color: var(--online-fg); }
+    .badge.Offline { background: var(--offline-bg); color: var(--offline-fg); }
+    #msg { margin-top: 10px; font-size: 0.9rem; color: var(--danger); }
+
+    /* Modal de edição */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+    .modal h2 { margin: 0 0 14px; font-size: 1.15rem; }
+    .modal-field { margin-bottom: 12px; }
+    .modal-field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    .modal-field input { width: 100%; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .modal-err { color: var(--danger); font-size: 0.88rem; min-height: 18px; }
+
+    @media (max-width: 700px) { .form-bar { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-row">
+      <h1>Gerenciador Local de Impressoras</h1>
+      <div class="sync-bar">
+        <span id="ultimaVerificacao">Verificando rede...</span>
+        <button type="button" class="secondary" id="btnVerificar" onclick="verificarStatusRede()">Verificar agora</button>
+      </div>
+    </div>
+
+    <!-- Barra de cadastro rápido -->
+    <div class="card">
+      <form id="formImpressora" class="form-bar">
+        <input type="text" id="nome" placeholder="Nome / Modelo (ex: HP LaserJet M404)" required>
+        <input type="text" id="ip" placeholder="IP (ex: 192.168.1.50)" required>
+        <input type="text" id="setor" placeholder="Setor (ex: Recepção)" list="setores" required>
+        <datalist id="setores">
+          <option value="Recepção">
+          <option value="Financeiro">
+          <option value="TI">
+          <option value="RH">
+          <option value="Diretoria">
+        </datalist>
+        <button type="submit" class="primary">Adicionar</button>
+      </form>
+      <div id="msg"></div>
+    </div>
+
+    <!-- Tabela -->
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>
+              <button type="button" class="sort-btn" data-col="nome" onclick="alternarOrdem('nome')" title="Ordenar por Impressora">
+                <span>Impressora</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+                <span class="sort-hint" id="hint-nome">(Cadastro)</span>
+              </button>
+            </th>
+            <th>IP</th>
+            <th>
+              <button type="button" class="sort-btn" data-col="setor" onclick="alternarOrdem('setor')" title="Ordenar por Setor">
+                <span>Setor</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+                <span class="sort-hint" id="hint-setor">(Cadastro)</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" data-col="status" onclick="alternarOrdem('status')" title="Ordenar por Status">
+                <span>Status</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+                <span class="sort-hint" id="hint-status">(Cadastro)</span>
+              </button>
+            </th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tabelaCorpo"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal de Edição -->
+  <div class="modal-backdrop" id="modalEditar" onclick="fecharModalBackdrop(event)">
+    <div class="modal">
+      <h2>Editar Impressora</h2>
+      <form id="formEditar">
+        <input type="hidden" id="editId">
+        <div class="modal-field">
+          <label for="editNome">Nome / Modelo</label>
+          <input type="text" id="editNome" required>
+        </div>
+        <div class="modal-field">
+          <label for="editIp">Endereço IP</label>
+          <input type="text" id="editIp" required>
+        </div>
+        <div class="modal-field">
+          <label for="editSetor">Setor</label>
+          <input type="text" id="editSetor" list="setores" required>
+        </div>
+        <div class="modal-err" id="editErro"></div>
+        <div class="modal-actions">
+          <button type="button" class="secondary" onclick="fecharModal()">Cancelar</button>
+          <button type="submit" class="primary">Salvar alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API = "/api/impressoras";
+    const form = document.getElementById("formImpressora");
+    const tabelaCorpo = document.getElementById("tabelaCorpo");
+    const msg = document.getElementById("msg");
+    const ultimaVerificacao = document.getElementById("ultimaVerificacao");
+    const btnVerificar = document.getElementById("btnVerificar");
+
+    const modalEditar = document.getElementById("modalEditar");
+    const formEditar = document.getElementById("formEditar");
+    const editId = document.getElementById("editId");
+    const editNome = document.getElementById("editNome");
+    const editIp = document.getElementById("editIp");
+    const editSetor = document.getElementById("editSetor");
+    const editErro = document.getElementById("editErro");
+
+    let impressorasCache = [];
+    // null = ordem de cadastro (padrão); ou "nome" / "setor" / "status" em ordem alfabética (A–Z)
+    let ordenacao = { col: null, dir: null };
+
+    function obterListaOrdenada(lista) {
+      const copia = [...lista];
+      if (!ordenacao.col) return copia;
+
+      copia.sort((a, b) => {
+        if (ordenacao.col === "status") {
+          const pesoOnline = ordenacao.dir === "online_first" ? 0 : 1;
+          const pesoOffline = ordenacao.dir === "online_first" ? 1 : 0;
+          const pa = a.status === "Online" ? pesoOnline : pesoOffline;
+          const pb = b.status === "Online" ? pesoOnline : pesoOffline;
+          if (pa !== pb) return pa - pb;
+        } else {
+          const cmp = String(a[ordenacao.col] || "").localeCompare(
+            String(b[ordenacao.col] || ""),
+            "pt-BR",
+            { sensitivity: "base" }
+          );
+          if (cmp !== 0) return cmp;
+        }
+
+        // Desempate pelo nome da impressora
+        return String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR", { sensitivity: "base" });
+      });
+
+      return copia;
+    }
+
+    function atualizarBotoesOrdem() {
+      document.querySelectorAll(".sort-btn").forEach(btn => {
+        const col = btn.dataset.col;
+        const hint = document.getElementById(`hint-${col}`);
+
+        if (ordenacao.col !== col) {
+          btn.classList.remove("active");
+          hint.textContent = "(Cadastro)";
+          return;
+        }
+
+        btn.classList.add("active");
+        if (col === "status") {
+          hint.textContent = ordenacao.dir === "online_first" ? "(Online primeiro)" : "(Offline primeiro)";
+        } else {
+          hint.textContent = "(A–Z)";
+        }
+      });
+    }
+
+    function alternarOrdem(col) {
+      if (col === "status") {
+        if (ordenacao.col !== "status") {
+          ordenacao = { col: "status", dir: "online_first" };
+        } else if (ordenacao.dir === "online_first") {
+          ordenacao = { col: "status", dir: "offline_first" };
+        } else {
+          ordenacao = { col: null, dir: null };
+        }
+      } else {
+        if (ordenacao.col === col) {
+          ordenacao = { col: null, dir: null };
+        } else {
+          ordenacao = { col, dir: "asc" };
+        }
+      }
+
+      atualizarBotoesOrdem();
+      renderizarTabela();
+    }
+
+    function renderizarTabela() {
+      const lista = obterListaOrdenada(impressorasCache);
+      tabelaCorpo.innerHTML = "";
+
+      if (lista.length === 0) {
+        tabelaCorpo.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#64748b;">Nenhuma impressora cadastrada.</td></tr>`;
+        return;
+      }
+
+      lista.forEach(imp => {
+        const statusAtual = imp.status === "Online" ? "Online" : "Offline";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${escaparHtml(imp.nome)}</strong></td>
+          <td><a class="ip-link" href="http://${escaparHtml(imp.ip)}" target="_blank">${escaparHtml(imp.ip)}</a></td>
+          <td>${escaparHtml(imp.setor)}</td>
+          <td><span class="badge ${statusAtual}">${statusAtual}</span></td>
+          <td>
+            <button type="button" class="edit" onclick="abrirModal(${imp.id})">Editar</button>
+            <button type="button" class="danger" onclick="removerImpressora(${imp.id})">Excluir</button>
+          </td>
+        `;
+        tabelaCorpo.appendChild(tr);
+      });
+    }
+
+    function escaparHtml(texto) {
+      return String(texto)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    async function carregarImpressoras() {
+      const res = await fetch(API);
+      impressorasCache = await res.json();
+      renderizarTabela();
+    }
+
+    async function verificarStatusRede() {
+      btnVerificar.disabled = true;
+      btnVerificar.textContent = "Verificando...";
+      try {
+        const res = await fetch("/api/verificar-status", { method: "POST" });
+        impressorasCache = await res.json();
+        renderizarTabela();
+        const hora = new Date().toLocaleTimeString("pt-BR");
+        ultimaVerificacao.textContent = `Última checagem: ${hora}`;
+      } catch (err) {
+        ultimaVerificacao.textContent = "Falha ao verificar rede";
+      } finally {
+        btnVerificar.disabled = false;
+        btnVerificar.textContent = "Verificar agora";
+      }
+    }
+
+    function abrirModal(id) {
+      const imp = impressorasCache.find(item => item.id === id);
+      if (!imp) return;
+      editId.value = imp.id;
+      editNome.value = imp.nome;
+      editIp.value = imp.ip;
+      editSetor.value = imp.setor;
+      editErro.textContent = "";
+      modalEditar.classList.add("open");
+      editNome.focus();
+    }
+
+    function fecharModal() {
+      modalEditar.classList.remove("open");
+    }
+
+    function fecharModalBackdrop(event) {
+      if (event.target === modalEditar) fecharModal();
+    }
+
+    formEditar.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      editErro.textContent = "";
+
+      const id = editId.value;
+      const payload = {
+        nome: editNome.value.trim(),
+        ip: editIp.value.trim(),
+        setor: editSetor.value.trim()
+      };
+
+      const res = await fetch(`${API}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        editErro.textContent = data.erro || "Erro ao salvar alterações.";
+        return;
+      }
+
+      fecharModal();
+      await carregarImpressoras();
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msg.textContent = "";
+
+      const payload = {
+        nome: document.getElementById("nome").value.trim(),
+        ip: document.getElementById("ip").value.trim(),
+        setor: document.getElementById("setor").value.trim()
+      };
+
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        msg.textContent = data.erro || "Erro ao adicionar impressora.";
+        return;
+      }
+
+      form.reset();
+      await carregarImpressoras();
+    });
+
+    async function removerImpressora(id) {
+      if (!confirm("Deseja remover esta impressora?")) return;
+      await fetch(`${API}/${id}`, { method: "DELETE" });
+      await carregarImpressoras();
+    }
+
+    atualizarBotoesOrdem();
+    carregarImpressoras().then(verificarStatusRede);
+    setInterval(verificarStatusRede, 30000);
+  </script>
+</body>
+</html>
