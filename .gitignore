@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+impressoras.db
+*.db-journal
+*.db
+*.sqlite*
+Thumbs.db
+.DS_Store
