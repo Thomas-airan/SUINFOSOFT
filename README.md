@@ -25,7 +25,7 @@ SUINFOSOFT/
 
 1. **Clone o repositório:**
    ```powershell
-   git clone [https://github.com/Thomas-airan/SUINFOSOFT.git](https://github.com/Thomas-airan/SUINFOSOFT.git)
+   git clone https://github.com/Thomas-airan/SUINFOSOFT.git
    cd SUINFOSOFT
 2. **Criar e ativar o ambiente virtual**
     ```powershell
