@@ -1,4 +1,4 @@
-# SUINFOSOFT — Gestão de Impressoras na LAN
+# SUINFOSOFT — Gestão de Impressoras na LAN (em processo)
 
 Aplicação web em **Flask** com banco de dados em nuvem (**Supabase / PostgreSQL**) para cadastro, edição e monitoramento de status de impressoras na rede local.
 
