@@ -19,7 +19,7 @@ SUINFOSOFT/
 ## Pré-requisitos
 - **Python 3.10+** instalado (marque a opção *Add Python to PATH* na instalação).
 - **Git** instalado.
-- 
+
 ## SUINFOSOFT — Como Rodar
 
 > O `app.py` faz o ping/checagem de portas localmente, então deve rodar em um computador que tenha acesso à rede das impressoras.
